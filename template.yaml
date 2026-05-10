@@ -1,0 +1,64 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Modulo Notificaciones - Envia emails via SES disparado por SNS - 747109
+
+Parameters:
+  SnsTopicArn:
+    Type: String
+    Description: "ARN del SNS Topic publicado por module-notas. Obtener del output de notas-747109 stack."
+    Default: ""
+
+Globals:
+  Function:
+    Timeout: 30
+    MemorySize: 128
+    Runtime: nodejs18.x
+    Environment:
+      Variables:
+        AWS_NODEJS_CONNECTION_REUSE_ENABLED: "1"
+        SES_FROM_EMAIL: "sergioi.santana@iteso.mx"
+        NODE_ENV: "production"
+
+Resources:
+
+  NotificacionesRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: notificaciones-role-747109
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: NotificacionesPolicy
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - ses:SendEmail
+                  - ses:SendRawEmail
+                Resource: "*"
+
+  NotificacionesFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: notificaciones-747109
+      Handler: dist/index.handler
+      CodeUri: .
+      Role: !GetAtt NotificacionesRole.Arn
+      Events:
+        SnsEvent:
+          Type: SNS
+          Properties:
+            Topic: !Sub "arn:aws:sns:${AWS::Region}:${AWS::AccountId}:notas-notificaciones-747109"
+
+Outputs:
+  FunctionArn:
+    Description: "ARN de la Lambda de Notificaciones"
+    Value: !GetAtt NotificacionesFunction.Arn
